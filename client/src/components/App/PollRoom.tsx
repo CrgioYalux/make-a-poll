@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
+import { rememberPoll } from './history';
 
 type Poll = {
 	title: string;
@@ -48,7 +49,7 @@ function Countdown({ deadline }: { deadline: number }) {
 	return <p>Time left {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</p>;
 }
 
-export function PollRoom({ pollID, creatorMode }: { pollID: string; creatorMode: boolean }) {
+export function PollRoom({ pollID, creatorMode, resultsOnly }: { pollID: string; creatorMode: boolean; resultsOnly: boolean }) {
 	const socketRef = useRef<Socket>();
 	const [snapshot, setSnapshot] = useState<Snapshot>();
 	const [status, setStatus] = useState<'loading' | 'ready' | 'offline' | 'missing'>('loading');
@@ -70,7 +71,7 @@ export function PollRoom({ pollID, creatorMode }: { pollID: string; creatorMode:
 			auth: {
 				pollID,
 				voterID: getVoterID(),
-				creatorToken: creatorMode ? localStorage.getItem(`poll:creator:${pollID}`) : undefined,
+				creatorToken: creatorMode && !resultsOnly ? localStorage.getItem(`poll:creator:${pollID}`) : undefined,
 			},
 		});
 		socketRef.current = socket;
@@ -82,6 +83,8 @@ export function PollRoom({ pollID, creatorMode }: { pollID: string; creatorMode:
 					setStatus('offline');
 				} else if (result.ok) {
 					setSnapshot(result.value);
+					if (result.value.canManage) rememberPoll('created', pollID, result.value.poll.title);
+					if (result.value.voted) rememberPoll('participated', pollID, result.value.poll.title);
 					setStatus('ready');
 					setError('');
 				} else {
@@ -100,7 +103,7 @@ export function PollRoom({ pollID, creatorMode }: { pollID: string; creatorMode:
 			socket.removeAllListeners();
 			socket.disconnect();
 		};
-	}, [pollID, creatorMode, attempt]);
+	}, [pollID, creatorMode, resultsOnly, attempt]);
 
 	function act(event: 'poll:vote' | 'poll:manage', value: string) {
 		const socket = socketRef.current;
@@ -114,6 +117,7 @@ export function PollRoom({ pollID, creatorMode }: { pollID: string; creatorMode:
 				setError('Could not confirm the action. Retry to refresh the poll.');
 				setStatus('offline');
 			} else if (result.ok) {
+				if (event === 'poll:vote') rememberPoll('participated', pollID, result.value.title);
 				setSnapshot(current => current && {
 					...current, poll: result.value, voted: current.voted || event === 'poll:vote',
 				});
@@ -138,6 +142,17 @@ export function PollRoom({ pollID, creatorMode }: { pollID: string; creatorMode:
 		event.preventDefault();
 		if (selected) act('poll:vote', selected);
 	}
+
+	if (resultsOnly) return (
+		<section className="poll-panel">
+			<h1>{snapshot?.poll.title ?? 'Poll results'}</h1>
+			{status === 'missing' ? <p>This poll is unavailable or has expired.</p>
+				: status === 'offline' ? <p role="status">Connection lost. Reconnecting…</p>
+				: !snapshot ? <p role="status">Loading results…</p>
+				: snapshot.poll.done ? <Results poll={snapshot.poll} />
+				: <p>Voting is still open. Final results will appear here when the poll closes.</p>}
+		</section>
+	);
 
 	if (status === 'missing') return (
 		<section className="poll-panel"><h1>Poll unavailable</h1><p>This poll may have expired.</p><a href="/">Make a poll</a></section>

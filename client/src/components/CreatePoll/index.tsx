@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { rememberPoll } from '../App/history';
 
 export const CreatePoll = () => {
 	const [title, setTitle] = useState('');
@@ -50,6 +51,7 @@ export const CreatePoll = () => {
 			if (!response.ok) throw new Error('Create request failed');
 			const { pollID, creatorToken } = await response.json();
 			localStorage.setItem(`poll:creator:${pollID}`, creatorToken);
+			rememberPoll('created', pollID, title.trim());
 			window.location.assign(`/?pollID=${pollID}&creator=1`);
 		} catch {
 			setError('Could not create the poll. Check your connection and retry.');

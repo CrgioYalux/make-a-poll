@@ -122,3 +122,52 @@
 	width: 100%;
 	margin-top: 0.4rem;
 }
+
+.home-panels {
+	width: min(100%, 36rem);
+	display: grid;
+	gap: 1rem;
+}
+
+.home-panel {
+	width: 100%;
+	height: 14rem;
+	align-content: start;
+	grid-template-rows: auto minmax(0, auto);
+}
+
+.home-panel h2 {
+	font-size: clamp(1.25rem, 5vw, 1.65rem);
+	line-height: 1.2;
+}
+
+.history-list {
+	overflow-y: auto;
+	padding: 0.2rem 0.25rem;
+	align-content: start;
+}
+
+.history-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.65rem;
+}
+
+.history-row time {
+	display: block;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.poll-panel .history-visit {
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--border);
+	border-radius: 0.5rem;
+	background: var(--blue-soft);
+	color: inherit;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.poll-panel .history-visit:hover { background: var(--blue-hover); }
