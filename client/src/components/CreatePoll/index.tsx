@@ -1,172 +1,100 @@
-import { useState, useRef, SyntheticEvent } from 'react';
-import { Poll } from '../App/utils';
-import { generateKey } from './utils';
-import './CreatePoll.css';
-interface CreatePollProps {
-	setPoll: React.Dispatch<React.SetStateAction<Poll | null>>;
-}
+import { FormEvent, useState } from 'react';
 
-export const CreatePoll = ({ setPoll }: CreatePollProps) => {
-	const [pollTitle, setPollTitle] = useState<string>('');
-	const [pollOptions, setPollOptions] = useState<
-		{ option: string; numOfVotes: number; id: string }[]
-	>([]);
-	const addOptionInputRef = useRef<HTMLInputElement | null>(null);
-	const [usingTimer, setUsingTimer] = useState<boolean>(false);
-	const [seconds, setSeconds] = useState<number>(0);
-	const [minutes, setMinutes] = useState<number>(5);
+export const CreatePoll = () => {
+	const [title, setTitle] = useState('');
+	const [option, setOption] = useState('');
+	const [options, setOptions] = useState<string[]>([]);
+	const [optionError, setOptionError] = useState('');
+	const [timed, setTimed] = useState(false);
+	const [minutes, setMinutes] = useState(5);
+	const [seconds, setSeconds] = useState(0);
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState('');
+	const timerSeconds = timed ? minutes * 60 + seconds : null;
+	const validTimer = timerSeconds === null || (
+		Number.isInteger(minutes) && minutes >= 0 &&
+		Number.isInteger(seconds) && seconds >= 0 && seconds < 60 &&
+		timerSeconds >= 1 && timerSeconds <= 3600
+	);
 
-	const addOption = (event: SyntheticEvent) => {
+	function addOption(event: FormEvent) {
 		event.preventDefault();
-		if (addOptionInputRef.current) {
-			const value = addOptionInputRef.current.value.trim();
-			if (value && !pollOptions.find(({ option }) => option === value)) {
-				setPollOptions((prev) => [
-					...prev,
-					{ option: value, id: generateKey(value), numOfVotes: 0 },
-				]);
-				addOptionInputRef.current.value = '';
-			} else {
-				addOptionInputRef.current.classList.add('_error');
-				const deleteClass = setTimeout(() => {
-					addOptionInputRef.current?.classList.remove('_error');
-				}, 1500);
-				return () => clearTimeout(deleteClass);
-			}
-			addOptionInputRef.current.focus();
+		const label = option.trim();
+		if (!label) return setOptionError('Enter an option.');
+		if (options.some(existing => existing.toLowerCase() === label.toLowerCase())) {
+			return setOptionError('That option is already on the list.');
 		}
-	};
+		if (options.length >= 10) return setOptionError('A poll can have up to 10 options.');
+		setOptions([...options, label]);
+		setOption('');
+		setOptionError('');
+	}
 
-	const deleteOption = ({ option, id }: { option: string; id: string }) => {
-		const _pollOptions = pollOptions.filter(
-			(el) => el.option !== option && el.id !== id,
-		);
-		setPollOptions(_pollOptions);
-	};
-
-	const createPoll = () => {
-		if (pollTitle && pollOptions.length !== 0) {
-			setPoll({
-				title: pollTitle,
-				votes: pollOptions,
-				timer: usingTimer ? { minutes, seconds } : false,
-				done: false,
+	async function createPoll() {
+		if (!title.trim() || options.length < 2 || !validTimer || pending) return;
+		setPending(true);
+		setError('');
+		try {
+			const response = await fetch('/polls', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ title, options, timerSeconds }),
+				signal: AbortSignal.timeout(8000),
 			});
+			if (response.status === 429 || response.status === 503) {
+				const { message } = await response.json();
+				setError(message);
+				setPending(false);
+				return;
+			}
+			if (!response.ok) throw new Error('Create request failed');
+			const { pollID, creatorToken } = await response.json();
+			localStorage.setItem(`poll:creator:${pollID}`, creatorToken);
+			window.location.assign(`/?pollID=${pollID}&creator=1`);
+		} catch {
+			setError('Could not create the poll. Check your connection and retry.');
+			setPending(false);
 		}
-	};
-
-	const isValidPoll = Boolean(pollTitle && pollOptions.length !== 0);
+	}
 
 	return (
-		<div className="CreatePoll-container">
-			<label htmlFor="poll-title-input" className="poll-title">
-				<span className="poll-title-text">What's the poll for?</span>
-				<input
-					type="text"
-					value={pollTitle}
-					className="poll-input poll-title-input"
-					name="poll-title-input"
-					id="poll-title-input"
-					onChange={(e) => setPollTitle(e.currentTarget.value)}
-					placeholder="e.g. Should I..."
-					autoFocus
-				/>
-			</label>
-			<div className="poll-timer">
-				<label htmlFor="add-timer-checkbox">
-					<span className="add-timer-text">Do you want to set a timer?</span>
-					<input
-						type="checkbox"
-						name="add-timer-checkbox"
-						id="add-timer-checkbox"
-						className="add-timer-checkbox"
-						checked={usingTimer}
-						onChange={() => {
-							setUsingTimer((prev) => !prev);
-						}}
-					/>
-				</label>
-				<div
-					className={
-						usingTimer
-							? 'poll-timer-setter _using_timer'
-							: 'poll-timer-setter _not_using_timer'
-					}
-				>
-					<label htmlFor="time-minutes">
-						<input
-							className="poll-timer-input"
-							type="number"
-							min={0}
-							name="time-minutes"
-							id="time-minutes"
-							value={minutes}
-							onChange={(e) => {
-								setMinutes(Number(e.currentTarget.value));
-							}}
-							readOnly={!usingTimer}
-						/>
-						<span className="poll-timer-text">minutes</span>
-					</label>
-					<label htmlFor="time-seconds">
-						<input
-							className="poll-timer-input"
-							type="number"
-							min={0}
-							max={60}
-							name="time-seconds"
-							id="time-seconds"
-							value={seconds}
-							onChange={(e) => {
-								setSeconds(Number(e.currentTarget.value));
-							}}
-							readOnly={!usingTimer}
-						/>
-						<span className="poll-timer-text">seconds</span>
-					</label>
+		<section className="poll-panel">
+			<h1>Create a poll</h1>
+			<label htmlFor="poll-question">Question</label>
+			<input id="poll-question" maxLength={120} value={title}
+				onChange={event => setTitle(event.target.value)} />
+			<form onSubmit={addOption}>
+				<label htmlFor="poll-option">Add an option</label>
+				<div className="poll-row">
+					<input id="poll-option" maxLength={80} value={option}
+						onChange={event => setOption(event.target.value)} />
+					<button type="submit">Add</button>
 				</div>
-			</div>
-			<div className="poll-options">
-				<span className="add-options-text">Add some options</span>
-				<form onSubmit={addOption}>
-					<input
-						ref={addOptionInputRef}
-						type="text"
-						className="poll-input poll-option-input"
-						id="poll-option-input"
-					/>
-					<button type="submit" className="poll-option-add-bt">
-						+
-					</button>
-				</form>
-				<ul
-					className={
-						pollOptions.length
-							? 'poll-options-list _not_empty'
-							: 'poll-options-list _empty'
-					}
-				>
-					{pollOptions.map(({ option, id }, index) => (
-						<li key={id} className="poll-option">
-							<span className="option-index">#{index + 1}</span>
-							<small className="option-text">{option}</small>
-							<button
-								className="option-delete-bt"
-								onClick={() => deleteOption({ option, id })}
-							>
-								x
-							</button>
-						</li>
-					))}
-				</ul>
-			</div>
-			<button
-				disabled={!isValidPoll}
-				className="poll-create-bt"
-				onClick={createPoll}
-			>
-				create poll
-			</button>
-		</div>
+				{optionError && <p role="alert">{optionError}</p>}
+			</form>
+			{options.length > 0 && <ul className="poll-list">
+				{options.map(label => (
+					<li key={label} className="poll-row">
+						<span>{label}</span>
+						<button aria-label={`Remove ${label}`} onClick={() => {
+							setOptions(options.filter(existing => existing !== label));
+							setOptionError('');
+						}}>Remove</button>
+					</li>
+				))}
+			</ul>}
+			<p>Add at least two options.</p>
+			<label><input type="checkbox" checked={timed} onChange={event => setTimed(event.target.checked)} /> Use a timer</label>
+			{timed && <div className="poll-row">
+				<label>Minutes <input type="number" min={0} max={60} value={minutes}
+					onChange={event => setMinutes(Number(event.target.value))} /></label>
+				<label>Seconds <input type="number" min={0} max={59} value={seconds}
+					onChange={event => setSeconds(Number(event.target.value))} /></label>
+			</div>}
+			{!validTimer && <p role="alert">Choose a duration from 1 second to 1 hour.</p>}
+			{error && <p role="alert">{error}</p>}
+			<button disabled={pending || !title.trim() || options.length < 2 || !validTimer}
+				onClick={createPoll}>{pending ? 'Creating…' : error ? 'Retry' : 'Create poll'}</button>
+		</section>
 	);
 };

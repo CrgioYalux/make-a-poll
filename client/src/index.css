@@ -1,35 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Roboto&display=swap');
-
 *,
 *::before,
 *::after {
-	margin: 0;
-	padding: 0;
 	box-sizing: border-box;
 }
 
 :root {
-	--brand: hsla(250, 50%, 4%, 1);
-	--brand-light: hsla(250, 50%, 14%, 1);
-	--brand-lighter: hsla(250, 50%, 20%, 1);
-	--brand-lightest: hsla(250, 50%, 50%, 1);
-	--primary: hsla(0, 0%, 0%, 1);
-	--primary-light: hsla(0, 0%, 5%, 1);
-	--primary-light: hsla(0, 0%, 10%, 1);
-	--secondary: hsla(0, 0%, 100%, 1);
-	--secondary-dark: hsla(0, 0%, 90%, 1);
-	--secondary-darker: hsla(0, 0%, 80%, 1);
-	--neutral: hsla(0, 100%, 95%, 1);
-
-	--font-inter-ss: 'Inter', sans-serif;
-	--font-roboto-ss: 'Roboto', sans-serif;
+	--page: #eaf4ff;
+	--surface: #fafdff;
+	--ink: #173452;
+	--muted: #435e79;
+	--border: #9bb4d0;
+	--soft-border: #cedff0;
+	--blue-soft: #d7e9ff;
+	--blue-hover: #c4dfff;
+	--blue: #2c609d;
+	--error: #9b2949;
 }
 
 body {
-	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-		'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-		sans-serif;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
+	margin: 0;
+	background: var(--page);
+	color: var(--ink);
+	font: 1rem/1.55 system-ui, sans-serif;
+}
+
+h1, h2, p {
+	margin: 0;
 }
